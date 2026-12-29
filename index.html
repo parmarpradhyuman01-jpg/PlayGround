@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"/>
+<title>Haul Run</title>
+<style>
+*{box-sizing:border-box}html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#101313;font-family:Arial,sans-serif;touch-action:none}canvas{display:block;width:100%;height:100%}
+#hud{position:absolute;inset:0;pointer-events:none;color:white;text-shadow:0 2px 3px #000}
+#top{display:flex;justify-content:space-between;padding:18px 22px}.stat{font-weight:900;font-size:18px;letter-spacing:1px}.stat span{color:#ffd45a}.bar{width:180px;height:10px;background:#242a29;border:2px solid #0b0d0c;margin-top:7px;border-radius:8px;overflow:hidden}.bar i{display:block;width:100%;height:100%;background:linear-gradient(90deg,#ff6b45,#ffd45a);transition:.15s}
+#objective{position:absolute;left:50%;top:22px;transform:translateX(-50%);text-align:center;font-size:13px;font-weight:800;letter-spacing:2px;color:#e7eee9}.muted{color:#9aa89e}
+#gear{position:absolute;right:25px;bottom:30px;text-align:right}.gearBox{font-size:34px;font-weight:900;color:#ffd45a}.speed{font-size:13px;letter-spacing:2px}
+#start,#gameover{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(90deg,rgba(7,10,9,.72),rgba(7,10,9,.15));pointer-events:auto}.panel{width:min(420px,calc(100% - 40px));padding:28px;border-left:5px solid #ffcc52;background:rgba(13,18,16,.91);color:white;box-shadow:0 20px 60px #0008}.panel h1{font-size:48px;line-height:.9;margin:0 0 12px;text-transform:uppercase}.panel h1 em{display:block;color:#ffd45a;font-style:normal}.panel p{color:#bcc7c1;line-height:1.5}.panel button{border:0;background:#ffd45a;color:#171915;font-weight:900;padding:14px 18px;font-size:16px;cursor:pointer;pointer-events:auto}.hidden{display:none!important}
+#controls{position:absolute;inset:auto 18px 18px 18px;display:none;justify-content:space-between;pointer-events:none}.cluster{display:flex;gap:10px}.control{width:68px;height:68px;border:2px solid rgba(255,255,255,.35);border-radius:50%;background:rgba(10,14,13,.55);color:white;font-size:26px;font-weight:900;pointer-events:auto;display:flex;align-items:center;justify-content:center;user-select:none}.control:active{background:#ffd45a;color:#111}
+#toast{position:absolute;left:50%;bottom:120px;transform:translateX(-50%);font-weight:900;font-size:18px;color:#ffd45a;opacity:0;transition:.25s}#toast.show{opacity:1}
+@media(pointer:coarse),(max-width:900px){#controls{display:flex}.panel h1{font-size:40px}#top{padding:12px}.stat{font-size:14px}.bar{width:120px}#objective{top:64px}#gear{bottom:106px}}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud">
+  <div id="top"><div class="stat">CARGO <span id="cargo">0</span>/8</div><div class="stat">HEALTH<div class="bar"><i id="health"></i></div></div></div>
+  <div id="objective"><span class="muted">ROUTE</span> <span id="distance">0 KM</span></div>
+  <div id="gear"><div class="gearBox" id="gearText">D4</div><div class="speed"><span id="speed">000</span> KM/H</div></div>
+  <div id="toast">CARGO SECURED</div>
+  <div id="controls"><div class="cluster"><div class="control" data-key="a">◀</div><div class="control" data-key="d">▶</div></div><div class="cluster"><div class="control" data-key="s">▼</div><div class="control" data-key="w">▲</div></div></div>
+</div>
+<div id="start"><div class="panel"><h1>Haul<em>Run</em></h1><p>Carry 8 cargo crates through the canyon. Avoid rocks and damage. The desert won't wait.</p><button id="play">START ENGINE</button></div></div>
+<div id="gameover" class="hidden"><div class="panel"><h1 id="endTitle">Truck<em>Down</em></h1><p id="endText">The run is over.</p><button id="restart">RUN AGAIN</button></div></div>
+<script>
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');let W,H,dpr;
+function resize(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;canvas.width=W*dpr;canvas.height=H*dpr;canvas.style.width=W+'px';canvas.style.height=H+'px';ctx.setTransform(dpr,0,0,dpr,0,0)}addEventListener('resize',resize);resize();
+const keys={};addEventListener('keydown',e=>{keys[e.key.toLower?e.key.toLowerCase():e.key]=true;if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown',' '].includes(e.key))e.preventEvent?.()});addEventListener('keyup',e=>keys[e.key.toLower?e.key.toLowerCase():e.key]=false);
+document.querySelectorAll('.control').forEach(b=>{const k=b.dataset.key;const on=e=>{e.preventDefault();keys[k]=true};const off=e=>{e.preventDefault();keys[k]=false};b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointercancel',off);b.addEventListener('pointerleave',off)});
+let running=false,won=false,truck,cargo,crates,rocks,particles,roadOffset,health,totalDist,startTime,last;
+function reset(){truck={x:0,speed:0,steer:0,health:100};cargo=0;health=100;totalDist=0;roadOffset=0;crates=[];rocks=[];particles=[];won=false;for(let i=0;i<8;i++)crates.push({z:450+i*180+Math.random()*100,lane:(Math.floor(Math.random()*3)-1)*.58,got:false});for(let i=0;i<16;i++)rocks.push({z:400+i*130+Math.random()*190,lane:(Math.floor(Math.random()*3)-1)*.65,size:.7+Math.random()*1.1})}reset();
+function start(){reset();running=true;document.getElementById('start').classList.add('hidden');document.getElementById('gameover').classList.add('hidden');last=performance.now()}document.getElementById('play').onclick=start;document.getElementById('restart').onclick=start;
+function end(win){running=false;won=win;const g=document.getElementById('gameover');g.classList.remove('hidden');document.getElementById('endTitle').innerHTML=win?'Route<em>Complete</em>':'Truck<em>Down</em>';document.getElementById('endText').textContent=win?'All cargo delivered. Time: '+Math.round(totalDist/100)+' sec':'Repairs needed. Try a cleaner run.'}
+function project(z,lane){const horizon=H*.31,ground=H*.98;const t=Math.max(0,1-z/1600);const y=horizon+(ground-horizon)*t*t;const roadW=(W*.12)+(W*.58)*t*t;return{x:W/2+lane*roadW*.5,y,w:roadW,t}}
+function drawPoly(points,fill){ctx.fillStyle=fill;ctx.beginPath();ctx.moveTo(points[0][0],points[0][1]);for(let i=1;i<points.length;i++)ctx.lineTo(points[i][0],points[i][1]);ctx.closePath();ctx.fill()}
+function drawTruck(){const x=W/2+truck.x*(W*.24),y=H*.79,s=Math.min(W,H)/430;
+ctx.save();ctx.translate(x,y);ctx.scale(s,s);
+ctx.fillStyle='rgba(0,0,0,.35)';ctx.beginPath();ctx.ellipse(0,58,72,18,0,0,Math.PI*2);ctx.fill();
+ctx.fillStyle='#181d1b';ctx.fillRect(-66,28,18,46);ctx.fillRect(48,28,18,46);ctx.fillStyle='#6f7772';ctx.fillRect(-63,32,12,38);ctx.fillRect(51,32,12,38);
+ctx.fillStyle='#c8a83d';ctx.fillRect(-48,-10,96,83);ctx.fillStyle='#e2bd45';ctx.fillRect(-44,-22,88,52);ctx.fillStyle='#28302d';ctx.fillRect(-34,-38,68,28);ctx.fillStyle='#7da8a8';ctx.fillRect(-28,-34,56,20);ctx.fillStyle='#b47d30';ctx.beginPath();ctx.moveTo(-28,-38);ctx.lineTo(-20,-48);ctx.lineTo(24,-48);ctx.lineTo(34,-38);ctx.fill();
+ctx.fillStyle='#e8cc57';ctx.fillRect(-41,38,82,18);ctx.fillStyle='#f1f5c7';ctx.fillRect(-32,42,15,8);ctx.fillRect(17,42,15,8);ctx.fillStyle='#5c1d16';ctx.fillRect(-8,43,16,13);
+ctx.fillStyle='#252b28';ctx.fillRect(-50,68,100,8);ctx.restore()}
+function draw(){ctx.clearRect(0,0,W,H);
+const sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#8fb4b2');sky.addColorStop(.55,'#c8bea0');sky.addColorStop(1,'#a66f3c');ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
+// sun and distant mesas
+ctx.fillStyle='#ffe39a';ctx.beginPath();ctx.arc(W*.78,H*.18,38,0,7);ctx.fill();ctx.fillStyle='#8a5b3d';drawPoly([[0,H*.36],[W*.14,H*.29],[W*.22,H*.36],[W*.34,H*.24],[W*.48,H*.36]],'#806247');drawPoly([[W*.55,H*.35],[W*.68,H*.22],[W*.76,H*.35],[W*.9,H*.27],[W,H*.34]],'#74533c');
+// ground
+ctx.fillStyle='#8b633e';ctx.fillRect(0,H*.34,W,H*.66);ctx.fillStyle='#70472f';ctx.fillRect(0,H*.75,W,H*.25);
+// road
+roadOffset=(roadOffset+truck.speed*.02)%40;const hz=H*.31;drawPoly([[W*.46,hz],[W*.54,hz],[W*.9,H*.98],[W*.1,H*.98]],'#343936');
+// edge strips and lane marks
+ctx.strokeStyle='#c6ad66';ctx.lineWidth=7;ctx.beginPath();ctx.moveTo(W*.46,hz);ctx.lineTo(W*.1,H*.98);ctx.moveTo(W*.54,hz);ctx.lineTo(W*.9,H*.98);ctx.stroke();ctx.strokeStyle='#bdbda5';ctx.lineWidth=4;ctx.setLineDash([18,28]);ctx.beginPath();ctx.moveTo(W*.48,hz);ctx.lineTo(W*.42,H*.98);ctx.moveTo(W*.52,hz);ctx.lineTo(W*.58,H*.98);ctx.stroke();ctx.setLineDash([]);
+// roadside small rocks
+ctx.fillStyle='#5d5143';for(let i=0;i<18;i++){let z=((i*137-roadOffset*3)%950+950)%950;let p=project(z,i%2?-.9:.9);ctx.beginPath();ctx.ellipse(p.x,p.y,4+p.t*12,3+p.t*7,.3,0,7);ctx.fill()}
+// objects sorted far to near
+const objs=[];crates.forEach(c=>{if(!c.got)obj.push=c});objs.push(...rocks.map(r=>({rock:r})));objs.sort((a,b)=>((b.z||b.rock.z)-(a.z||a.rock.z)));
+for(const o of objs){if(o.rock){const r=o.rock,p=project(r.z,r.lane),q=12*p.t*r.size;ctx.fillStyle='#51483d';ctx.beginPath();ctx.moveTo(p.x-q,p.y);ctx.lineTo(p.x-q*.7,p.y-q*.7);ctx.lineTo(p.x+p*.0,p.y-q*1.15);ctx.lineTo(p.x+q*.8,p.y-q*.55);ctx.lineTo(p.x+q,p.y);ctx.fill();ctx.strokeStyle='#302b25';ctx.stroke()}else{const p=project(o.z,o.lane),q=18*p.t;ctx.fillStyle='#a77b35';ctx.fillRect(p.x-q,p.y-q*1.3,q*2,q*1.3);ctx.fillStyle='#d0a64e';ctx.fillRect(p.x-q,p.y-q*1.3,q*2,q*.28);ctx.strokeStyle='#76501f';ctx.lineWidth=2;ctx.strokeRect(p.x-q,p.y-q*1.3,q*2,q*1.3)}}
+drawTruck();particles.forEach(p=>{ctx.fillStyle=`rgba(255,205,90,${p.life})`;ctx.beginPath();ctx.arc(p.x,p.y,p.s,0,7);ctx.fill()})}
+function update(dt){if(!running)return;const steer=(keys.a||keys.ArrowLeft?-1:0)+(keys.d||keys.ArrowRight?1:0);truck.steer+=(steer-truck.steer)*dt*5;truck.x+=truck.steer*dt*(.55+truck.speed*.015);truck.x=Math.max(-1.25,Math.min(1.25,truck.x));const accel=(keys.w||keys.ArrowUp)?1:(keys.s||keys.ArrowDown)?-.8:0;truck.speed+=(accel*38-truck.speed*.12)*dt;truck.speed=Math.max(0,Math.min(155,truck.speed));totalDist+=truck.speed*dt*.035;
+for(const c of crates){c.z-=truck.speed*dt*.035*8;if(c.z<0)c.z+=1600;if(!c.got&&c.z<150&&c.z>55&&Math.abs(c.lane-truck.x)<.28){c.got=true;cargo++;toast('CARGO SECURED');if(cargo>=8)end(true)}}
+for(const r of rocks){r.z-=truck.speed*dt*.035*8;if(r.z<0){r.z+=2100;r.lane=(Math.floor(Math.random()*3)-1)*.65}if(r.z<145&&r.z>35&&Math.abs(r.lane-truck.x)<(.25+r.size*.08)){r.z+=700;health-=18;truck.speed*=.45;toast('VEHICLE DAMAGED');for(let i=0;i<12;i++)particles.push({x:W/2+truck.x*W*.24+(Math.random()-1)*30,y:H*.79+Math.random()*25,s:2+Math.random()*5,life:1});if(health<=0)end(false)}}
+particles.forEach(p=>{p.life-=dt*1.8;p.y-=dt*20});particles=particles.filter(p=>p.life>0);
+document.getElementById('cargo').textContent=cargo;document.getElementById('health').style.width=Math.max(0,health)+'%';document.getElementById('speed').textContent=String(Math.round(truck.speed)).padStart(3,'0');document.getElementById('gearText').textContent=truck.speed<5?'N':truck.speed<45?'D1':truck.speed<85?'D2':truck.speed<125?'D3':'D4';document.getElementById('distance').textContent=Math.floor(totalDist)+' KM'}
+function toast(text){const t=document.getElementById('toast');t.textContent=text;t.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('show'),900)}
+function loop(now){const dt=Math.min(.033,(now-last)/1000||0);last=now;update(dt);draw();requestAnimationFrame(loop)}requestAnimationFrame(loop);
+</script>
+</body></html>
