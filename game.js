@@ -1,0 +1,43 @@
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+const canvas=document.getElementById('game');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2)); renderer.setSize(innerWidth,innerHeight); renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x91bcc8); scene.fog=new THREE.Fog(0x91bcc8,60,260);
+const camera=new THREE.PerspectiveCamera(48,innerWidth/innerHeight,.1,500);
+
+const hemi=new THREE.HemisphereLight(0xddeeff,0x6c7a52,2.1);scene.add(hemi);
+const sun=new THREE.DirectionalLight(0xffe7c2,3.2);sun.position.set(-35,55,-20);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-50;sun.shadow.camera.right=50;sun.shadow.camera.top=50;sun.shadow.camera.bottom=-50;scene.add(sun);
+
+const mat=(c,rough=.7)=>new THREE.MeshStandardMaterial({color:c,roughness:rough,metalness:.05});
+const road=new THREE.Mesh(new THREE.PlaneGeometry(18,900),mat(0x34383a,.9));road.rotation.x=-Math.PI/2;road.position.z=-300;road.receiveShadow=true;scene.add(road);
+for(let i=0;i<30;i++){const grass=new THREE.Mesh(new THREE.PlaneGeometry(220,30),mat(i%3===0?0x78945d:0x6f8954));grass.rotation.x=-Math.PI/2;grass.position.set(0,-.02,-i*30+30);scene.add(grass)}
+const edgeMat=mat(0xcbd0c4);for(const x of [-9.2,9.2]){for(let z=0;z>-600;z-=8){const line=new THREE.Mesh(new THREE.BoxGeometry(.12,.03,3),edgeMat);line.position.set(x,.025,z);scene.add(line)}}
+const dashMat=mat(0xf3d98a);for(let z=0;z>-600;z-=10){for(const x of [-3,3]){const line=new THREE.Mesh(new THREE.BoxGeometry(.16,.035,4),dashMat);line.position.set(x,.03,z);scene.add(line)}}
+
+function tree(x,z,s=1){const g=new THREE.Group();const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.12*s,.18*s,1.4*s,7),mat(0x70503a));trunk.position.y=.7*s;trunk.castShadow=true;g.add(trunk);for(let i=0;i<3;i++){const cone=new THREE.Mesh(new THREE.ConeGeometry((1-i*.18)*.8*s,(1.7-i*.25)*s,7),mat(i===0?0x294e35:0x345a3b));cone.position.y=(1.5+i*.65)*s;cone.castShadow=true;g.add(cone)}g.position.set(x,0,z);scene.add(g)}
+for(let z=20;z>-580;z-=18){const side=Math.random()>.5?1:-1;tree(side*(18+Math.random()*20),z,.7+Math.random()*.7);if(Math.random()>.65)tree(side*(30+Math.random()*25),z+7,.8+Math.random())}
+
+function sign(x,z,text){const g=new THREE.Group();const post=mat(0x687078);for(const px of [-1.7,1.7]){const p=new THREE.Mesh(new THREE.BoxGeometry(.12,3,.12),post);p.position.set(px,1.5,0);g.add(p)}const board=new THREE.Mesh(new THREE.BoxGeometry(5,1.4,.12),mat(0x166b69));board.position.y=3;g.add(board);const canvasLabel=document.createElement('canvas');canvasLabel.width=512;canvasLabel.height=128;const ctx=canvasLabel.getContext('2d');ctx.fillStyle='#f2f0dd';ctx.font='900 70px Arial';ctx.textAlign='center';ctx.fillText(text,256,90);const tex=new THREE.CanvasTexture(canvasLabel);const face=new THREE.Mesh(new THREE.PlaneGeometry(4.8,1.2),new THREE.MeshBasicMaterial({map:tex,transparent:true}));face.position.set(0,3,.07);g.add(face);g.position.set(x,0,z);scene.add(g)}
+sign(-7,-170,'EXIT 42');sign(7,-390,'NORTH CITY');
+
+function makeTruck(){const g=new THREE.Group();const cab=new THREE.Mesh(new THREE.BoxGeometry(3.7,2.25,3.1),mat(0xe5471b));cab.position.set(0,1.45,.8);cab.castShadow=true;g.add(cab);const roof=new THREE.Mesh(new THREE.BoxGeometry(3.3,.35,2.8),mat(0xf05a24));roof.position.set(0,2.72,.8);g.add(roof);const wind=new THREE.Mesh(new THREE.PlaneGeometry(3.25,1.25),new THREE.MeshStandardMaterial({color:0x9ab3b7,roughness:.15,metalness:.25}));wind.position.set(0,2.05,-.78);wind.rotation.x=0;g.add(wind);for(const x of [-1.35,1.35]){for(const z of [-.45,2.05]){const wh=new THREE.Mesh(new THREE.CylinderGeometry(.72,.72,.55,18),mat(0x17191a));wh.rotation.z=Math.PI/2;wh.position.set(x,.72,z);wh.castShadow=true;g.add(wh)}}const trailer=new THREE.Mesh(new THREE.BoxGeometry(3.8,3.1,7),mat(0xe6e6df));trailer.position.set(0,1.65,-5.05);trailer.castShadow=true;g.add(trailer);for(let z=-8;-2<z;z+=1.25){const rib=new THREE.Mesh(new THREE.BoxGeometry(.08,.04,6.9),mat(0xbfc2bd));rib.position.set(1.93,2.9,z);g.add(rib)}for(const z of [-7.8,-2.4]){for(const x of [-1.35,1.35]){const wh=new THREE.Mesh(new THREE.CylinderGeometry(.72,.72,.55,18),mat(0x17191a));wh.rotation.z=Math.PI/2;wh.position.set(x,.72,z);wh.castShadow=true;g.add(wh)}}for(const x of [-1.15,1.15]){const lamp=new THREE.Mesh(new THREE.BoxGeometry(.55,.25,.08),new THREE.MeshBasicMaterial({color:0xfff1b0}));lamp.position.set(x,1.15,-.78);g.add(lamp)}const bumper=new THREE.Mesh(new THREE.BoxGeometry(3.5,.28,.35),mat(0xb9bdba));bumper.position.set(0,.65,-.75);g.add(bumper);g.position.z=2;scene.add(g);return g}
+const truck=makeTruck();
+
+const traffic=[];
+function makeCar(x,z,color){const g=new THREE.Group();const body=new THREE.Mesh(new THREE.BoxGeometry(2,.7,3.8),mat(color));body.position.y=.65;body.castShadow=true;g.add(body);const top=new THREE.Mesh(new THREE.BoxGeometry(1.7,.65,2),mat(color,.5));top.position.set(0,1.25,-.15);g.add(top);for(const sx of [-1,1])for(const sz of [-1.25,1.25]){const w=new THREE.Mesh(new THREE.CylinderGeometry(.38,.38,.28,12),mat(0x151515));w.rotation.z=Math.PI/2;w.position.set(sx*.95,.38,sz);g.add(w)}g.position.set(x,0,z);scene.add(g);return g}
+for(let i=0;i<7;i++)traffic.push({mesh:makeCar([-5.8,5.8][i%2]+(Math.random()-.5),-35-i*75,0xdedede),speed:12+Math.random()*10});
+
+let speed=0,steer=0,fuel=100,started=false,finished=false,distance=0;const keys={};
+const target= -510;
+addEventListener('keydown',e=>{keys[e.key.toLower?e.key.toLower():e.key]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault()});addEventListener('keyup',e=>keys[e.key.toLower?e.key.toLower():e.key]=false);
+function bindTouch(id,key){const el=document.getElementById(id);el.addPointerCapture&&el.addEventListener('pointerdown',e=>{e.preventDefault();keys[key]=true});el.addEventListener('pointerup',()=>keys[key]=false);el.addEventListener('pointerleave',()=>keys[key]=false)}bindTouch('left','arrowleft');bindTouch('right','arrowright');bindTouch('gas','arrowup');bindTouch('brake',' ');
+document.getElementById('startBtn').onclick=()=>{started=true;document.getElementById('startScreen').classList.add('hidden')};document.getElementById('againBtn').onclick=()=>location.reload();
+
+const clock=new THREE.Clock();
+function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05);if(started&&!finished){const accelerating=keys.arrowup||keys.w||keys['z'];const braking=keys[' ']||keys.arrowdown||keys.s;const left=keys.arrowleft||keys.a;const right=keys.arrowright||keys.d;if(accelerating&&fuel>0)speed+=22*dt;else speed-=7*dt;if(braking)speed-=35*dt;speed=THREE.MathUtils.clamp(speed,0,92);steer=THREE.MathUtils.lerp(steer,(right?1:0)-(left?1:0),5*dt);truck.position.x+=steer*dt*(speed/45)*4.2;truck.position.x=THREE.MathUtils.clamp(truck.position.x,-6.4,6.4);truck.rotation.z=THREE.MathUtils.lerp(truck.rotation.z,-steer*.09,5*dt);truck.rotation.y=THREE.MathUtils.lerp(truck.rotation.y,-steer*.025,5*dt);if(speed>2){truck.position.z-=speed/3.6*dt;fuel-=speed*.0008*dt}distance=-truck.position.z;for(const t of traffic){t.mesh.position.z+=t.speed*dt;if(t.mesh.position.z>25)t.mesh.position.z=-580-Math.random()*150;if(Math.abs(t.mesh.position.z-truck.position.z)<5&&Math.abs(t.mesh.position.x-truck.position.x)<2.5){speed*=.92;truck.position.x+=truck.position.x>t.mesh.position.x?-1:1}}if(truck.position.z<=target)finish();document.getElementById('speed').textContent=Math.round(speed);document.getElementById('fuel').textContent=Math.max(0,Math.round(fuel))+'%';document.getElementById('fuelbar').style.width=Math.max(0,fuel)+'%';document.getElementById('distance').textContent=(distance/100).toFixed(1)+' km';document.getElementById('progress').style.width=Math.min(100,distance/-target*100)+'%';}
+  const camTarget=new THREE.Vector3(truck.position.x*.35,5.2,truck.position.z+13);camera.position.lerp(camTarget,1-Math.pow(.001,dt));camera.lookAt(truck.position.x*.45,1.8,truck.position.z-16);renderer.render(scene,camera)}
+function finish(){finished=true;const mins=Math.max(1,Math.round(-truck.position.z/(Math.max(speed,20)*.16)/60));document.getElementById('finishStats').textContent=`Cargo delivered safely · ${fuel.toFixed(0)}% fuel remaining`;document.getElementById('finishScreen').classList.remove('hidden')}
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+animate();

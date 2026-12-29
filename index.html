@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>Highway Hauler</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <div id="hud">
+    <div class="brand"><div class="brand-mark">HH</div><div><strong>HIGHWAY</strong><span>HAULER</span></div></div>
+    <div class="speed-wrap"><div id="speed">0</div><span>KM/H</span></div>
+    <div class="mission">
+      <div class="mission-top"><span>CURRENT JOB</span><b id="distance">0.0 km</b></div>
+      <div class="route"><div class="route-line"><i id="progress"></i></div><div class="route-labels"><span>DEPOT</span><span id="destination">CITY LIMITS</span></div></div>
+    </div>
+    <div class="fuel"><span>FUEL</span><div><i id="fuelbar"></i></div><b id="fuel">100%</b></div>
+  </div>
+
+  <div id="startScreen" class="overlay">
+    <div class="panel">
+      <div class="kicker">NIGHT SHIFT</div>
+      <h1>HIGHWAY<br><em>HAULER</em></h1>
+      <p>Deliver the cargo. Beat the clock. Stay on the road.</p>
+      <button id="startBtn">START ENGINE <span>→</span></button>
+      <div class="controls"><b>WASD</b> / <b>ARROWS</b> DRIVE&nbsp;&nbsp; <b>SPACE</b> BRAKE</div>
+    </div>
+  </div>
+
+  <div id="finishScreen" class="overlay hidden">
+    <div class="panel">
+      <div class="kicker">JOB COMPLETE</div>
+      <h1>DELIVERY<br><em>DONE</em></h1>
+      <p id="finishStats">Cargo delivered safely.</p>
+      <button id="againBtn">NEXT RUN <span>→</span></button>
+    </div>
+  </div>
+
+  <div id="touch">
+    <div class="steer"><button id="left">‹</button><button id="right">›</button></div>
+    <div class="pedals"><button id="brake">BRK</button><button id="gas">GO</button></div>
+  </div>
+
+  <script type="module" src="game.js"></script>
+</body>
+</html>
